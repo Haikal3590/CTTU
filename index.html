@@ -12,7 +12,7 @@
 <meta name="claude:search" content="A phone-first income and expense notebook in Thai. Add money in or out with a note and date, see the balance and monthly totals in Rupiah. Orange poster style with bold type. Also a money tracker or cash book.">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Kanit:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f26a1b;--ink:#0d0d0d;--soft:#0d0d0d;--field:#ffe3c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+:root{--bg:#f26a1b;--ink:#0d0d0d;--soft:#0d0d0d;--field:#f26a1b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#140b05;--ink:#ff8a3d;--soft:#ffd2ae;--field:#2a170a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#140b05;--ink:#ff8a3d;--soft:#ffd2ae;--field:#2a170a;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;touch-action:pan-y}
@@ -159,11 +159,19 @@ li .tag{height:24px;padding:0}
 .bin::before{display:none}
 .bout::before{background:var(--field)}
 .bin::after,.bout::after{background:var(--ink)}
+header h1{overflow:hidden;outline-offset:-2px;-webkit-user-select:text;user-select:text}
+#owner{align-self:center;text-align:center;min-width:140px;max-width:100%;padding:2px 12px;font-size:20px;line-height:1.5;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#owner:empty::before{content:attr(data-ph);opacity:.6;font-size:15px}
+header select{width:46px;padding:0;-webkit-appearance:none;appearance:none}
+.chart .day.on{background:rgba(0,0,0,.18)}
+.chart .day{border:2px solid transparent}
+.chart .day.on{background:rgba(127,127,127,.22);border-color:var(--ink)}
+.chart .day.on>span:last-child{background:var(--ink);color:var(--bg);font-weight:700;width:100%}
 </style>
 </head>
 <body>
 <main>
-<header><h1>My Moneys</h1><div class="tools"><button type="button" id="wal" aria-label="Wallet"></button><button type="button" id="theme" aria-label="Light / dark"></button><select id="lang" aria-label="Language"><option value="th">ไทย</option><option value="id">Indonesia</option><option value="en">English</option></select></div></header>
+<header><div id="owner" contenteditable="true" role="textbox" aria-label="Name" spellcheck="false" enterkeyhint="done"></div><h1>My Moneys</h1><div class="tools"><button type="button" id="wal" aria-label="Wallet"></button><button type="button" id="theme" aria-label="Light / dark"></button><select id="lang" aria-label="Language"><option value="th">TH</option><option value="id">ID</option><option value="en">EN</option></select></div></header>
 <section id="home">
 <div class="now"><span data-t="now"></span><b id="nowbal"></b></div>
 <form id="f">
@@ -209,6 +217,7 @@ const rp=n=>(n<0?'−':'')+cur()+' '+Math.abs(n).toLocaleString('en-US');
 const now=new Date(),today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 $('date').value=today;$('month').value=today.slice(0,7);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){$('msg').textContent=L('fail')}}
+const sum0=a=>Math.round(a.reduce((t,x)=>t+x.v,0)*1000)/1000||0;
 let picked='',week=0,shown='';
 const num=v=>v.toLocaleString('en-US');
 function graph(rows,m){
@@ -233,7 +242,9 @@ function graph(rows,m){
     const ul=document.createElement('ul');
     rows.filter(x=>x.date===picked).forEach(x=>{const li=document.createElement('li');li.className='dr';
       [['',x.note],['tag '+(x.v>0?'tin':'tout'),x.v>0?'↓ IN':'↑ OUT'],['a',num(Math.abs(x.v))]].forEach(([c,t])=>{const e=document.createElement('span');e.className=c;e.textContent=t;li.append(e)});ul.append(li)});
-    $('day').append(h,ul);
+    const d=rows.filter(x=>x.date===picked),di=sum0(d.filter(x=>x.v>0)),dn=-sum0(d.filter(x=>x.v<0)),box=document.createElement('div');box.className='box sum';
+    [['↓ IN','+'+rp(di)],['↑ OUT','−'+rp(dn)],[{th:'รวมวันนั้น',id:'Selisih hari itu',en:'Net that day'}[lang],(di>dn?'+':'')+rp(Math.round((di-dn)*1000)/1000)]].forEach((t,i)=>{const p=document.createElement('p');if(i===2)p.className='net';t.forEach(v=>{const e=document.createElement('span');e.textContent=v;p.append(e)});box.append(p)});
+    $('day').append(h,box,ul);
   }else if(keys.length)$('day').textContent=L('tap');
 }
 function draw(){
@@ -275,7 +286,7 @@ $('gprev').onclick=()=>step(-1);$('gnext').onclick=()=>step(1);
 function applyLang(){
   document.documentElement.lang=$('lang').value=lang;
   document.querySelectorAll('[data-t]').forEach(e=>e.textContent=L(e.dataset.t));
-  $('amt').placeholder=L('amt').replace('Rp',cur());$('note').placeholder=L('note');$('msg').textContent='';
+  $('owner').dataset.ph={th:'+ ใส่ชื่อของคุณ',id:'+ Tulis namamu',en:'+ Add your name'}[lang];$('amt').placeholder=L('amt').replace('Rp',cur());$('note').placeholder=L('note');$('msg').textContent='';
 }
 $('lang').onchange=()=>{lang=$('lang').value;try{localStorage.setItem('catatan-lang',lang)}catch(e){}applyLang();draw()};
 applyLang();
@@ -297,8 +308,13 @@ $('k000').onpointerdown=e=>e.preventDefault();
 $('k000').onclick=()=>{const d=$('amt').value.replace(/\D/g,'');if(d&&d.length<13)$('amt').value=Number(d+'000').toLocaleString('en-US')};
 $('wal2').onpointerdown=e=>e.preventDefault();
 $('wal2').onclick=()=>$('wal').click();
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('input,button,select,a'))document.activeElement.blur()});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('input,button,select,a,[contenteditable]'))document.activeElement.blur()});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement.matches('input,select'))scrollTo(0,0)},100));
+const owner=$('owner');
+try{owner.textContent=localStorage.getItem('catatan-name')||''}catch(e){}
+owner.oninput=()=>{if(owner.textContent.length>20){owner.textContent=owner.textContent.slice(0,20);getSelection().selectAllChildren(owner);getSelection().collapseToEnd()}};
+owner.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();owner.blur()}};
+owner.onblur=()=>{const v=owner.textContent.trim();owner.textContent=v;try{v?localStorage.setItem('catatan-name',v):localStorage.removeItem('catatan-name')}catch(e){}};
 $('month').onchange=draw;
 function view(){const h=location.hash.slice(1),v=h==='history'||h==='graph'?h:'home';['home','history','graph'].forEach(n=>$(n).hidden=n!==v);document.documentElement.classList.toggle('lock',v==='home');scrollTo(0,0)}
 addEventListener('hashchange',view);view();
